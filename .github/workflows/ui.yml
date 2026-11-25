@@ -1,0 +1,62 @@
+name: imodern UI automation
+on:
+  workflow_dispatch:
+    inputs:
+      live_smoke:
+        description: 'Additionally run guest search/cart smoke on imodern.ru (NO orders)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: imodern-ui
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.9.11'
+          python-version: '3.12.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install pinned tools
+        run: |
+          uv sync --frozen
+          uv run playwright install --with-deps chromium
+          npm ci
+      - name: Local contract verification (NOT live acceptance)
+        run: make verify
+      - name: Safe live smoke (optional, no account and no orders)
+        if: ${{ inputs.live_smoke }}
+        run: |
+          make live-smoke
+          npm run report:live
+          uv run python -m core.verify_artifacts --target=live --scope=smoke
+      - name: Preserve diagnostics on failure
+        if: failure()
+        run: |
+          npm run report
+          if [ -d artifacts/live-results ]; then npm run report:live; fi
+      - name: Upload selected sanitized artifacts only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imodern-ui-reports
+          path: |
+            artifacts/contract-results/
+            artifacts/contract-report/
+            artifacts/live-results/
+            artifacts/live-report/
+            artifacts/contract.log
+            artifacts/live.log
+          retention-days: 7

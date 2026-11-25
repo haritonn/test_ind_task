@@ -1,0 +1,17 @@
+{
+  "product": {
+    "name": "Стул Blanca, кремовый",
+    "path": "/product/stul-blanca-kremovyy/",
+    "product_id": "129033",
+    "search": "Blanca",
+    "unit_price": "31725.00",
+    "quantity": 2,
+    "variant": "кремовый",
+    "description": "Шенилл"
+  },
+  "delivery_id": "5",
+  "shipping": "Забрать с нашего склада",
+  "payment_id": "2",
+  "payment": "налич",
+  "shipping_cost": "0.00"
+}

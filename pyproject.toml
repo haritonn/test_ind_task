@@ -1,0 +1,29 @@
+[project]
+name = "pitsik-ui-automation"
+version = "1.0.0"
+description = "imodern.ru UI automation adapted from Pitsik's Baucenter cases"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "playwright==1.56.0",
+  "pytest==8.4.2",
+  "allure-pytest==2.15.0",
+  "python-dotenv==1.2.1",
+]
+
+[dependency-groups]
+dev = ["ruff==0.14.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["autotest"]
+addopts = "--allure-no-capture --strict-markers --tb=short"
+markers = [
+  "auth: six independent authorization datasets",
+  "e2e: contact/order mutations; explicit permission required",
+  "smoke: guest search/product/cart with no contact or order requests",
+  "unit: offline infrastructure tests",
+]
+log_level = "INFO"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

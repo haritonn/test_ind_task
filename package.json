@@ -1,0 +1,16 @@
+{
+  "name": "pitsik-ui-report",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned Allure Report CLI (test implementation is Python)",
+  "scripts": {
+    "report": "allure generate artifacts/contract-results --clean -o artifacts/contract-report",
+    "report:open": "allure open artifacts/contract-report",
+    "report:live": "allure generate artifacts/live-results --clean -o artifacts/live-report",
+    "report:live:open": "allure open artifacts/live-report",
+    "report:live-auth": "allure generate artifacts/live-auth-results --clean -o artifacts/live-auth-report"
+  },
+  "devDependencies": {
+    "allure-commandline": "2.35.1"
+  }
+}
