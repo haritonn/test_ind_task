@@ -8,7 +8,9 @@
     "report:open": "allure open artifacts/contract-report",
     "report:live": "allure generate artifacts/live-results --clean -o artifacts/live-report",
     "report:live:open": "allure open artifacts/live-report",
-    "report:live-auth": "allure generate artifacts/live-auth-results --clean -o artifacts/live-auth-report"
+    "report:live-auth": "allure generate artifacts/live-auth-results --clean -o artifacts/live-auth-report",
+    "report:failure": "allure generate artifacts/failure-demo-results --clean -o artifacts/failure-demo-report",
+    "report:failure:open": "allure open artifacts/failure-demo-report"
   },
   "devDependencies": {
     "allure-commandline": "2.35.1"

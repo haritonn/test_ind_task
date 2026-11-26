@@ -1,6 +1,7 @@
-.PHONY: install account unit test contract-test demo demo-open demo-contract demo-contract-open live-smoke live-auth live-e2e lint report open verify
+.PHONY: install account unit test contract-test demo demo-open demo-log demo-log-follow demo-contract demo-contract-open demo-failure demo-failure-open live-smoke live-auth live-e2e lint report open verify
 
 DEMO_SLOW_MO_MS ?= 180
+DEMO_HEADLESS ?= false
 
 install:
 	uv sync --frozen
@@ -19,11 +20,19 @@ contract-test:
 	uv run pytest --target=contract --allow-orders --clean-alluredir
 
 demo:
-	@status=0; HEADLESS=false SLOW_MO_MS=$(DEMO_SLOW_MO_MS) uv run pytest baucenter_tests --alluredir=artifacts/baucenter-results --clean-alluredir || status=$$?; \
-	  npm exec -- allure generate artifacts/baucenter-results --clean -o artifacts/baucenter-report || exit $$?; exit $$status
+	@status=0; HEADLESS=$(DEMO_HEADLESS) SLOW_MO_MS=$(DEMO_SLOW_MO_MS) uv run pytest baucenter_tests --alluredir=artifacts/baucenter-results --clean-alluredir || status=$$?; \
+	  demo_status=0; uv run python -m core.demo_failure --with-baucenter || demo_status=$$?; \
+	  if [ $$status -ne 0 ]; then exit $$status; fi; exit $$demo_status
 
 demo-open:
 	npm exec -- allure open artifacts/baucenter-report
+
+demo-log:
+	@test -f artifacts/baucenter.log || { echo 'Сначала запустите make demo'; exit 1; }
+	@tail -n +1 artifacts/baucenter.log
+
+demo-log-follow:
+	@tail -n 20 -F artifacts/baucenter.log
 
 demo-contract:
 	HEADLESS=false SLOW_MO_MS=$(DEMO_SLOW_MO_MS) uv run pytest --target=contract --allow-orders -m 'not unit' --alluredir=artifacts/demo-results --clean-alluredir
@@ -31,6 +40,12 @@ demo-contract:
 
 demo-contract-open:
 	npm exec -- allure open artifacts/demo-report
+
+demo-failure:
+	uv run python -m core.demo_failure
+
+demo-failure-open:
+	npm run report:failure:open
 
 live-smoke:
 	uv run pytest --target=live -m smoke --clean-alluredir

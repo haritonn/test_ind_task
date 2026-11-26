@@ -41,7 +41,6 @@ def test_price_range(shop):
 def test_sorting(shop):
     shop.product_listing()
     shop.toggle_blue()
-    shop.page.wait_for_url(lambda url: 'arrFilter_5323_' in url)
     with allure.step('Сначала дешёвые: цены не убывают'):
         shop.sort_prices(True)
         low_first = shop.prices(ascending=True)

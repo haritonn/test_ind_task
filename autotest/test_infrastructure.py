@@ -11,7 +11,7 @@ from core.config import ORDER_CONSENT, ROOT, Settings, order_permission
 from core.models import Account, Recipient, ShopData, money
 from core.reporting import attach_failure
 from core.safety import RequestGuard
-from core.security import Redactor, SafeFormatter, redactor
+from core.security import Redactor, SafeFormatter, configure_logging, redactor
 from ui.base_element import BaseElement
 
 pytestmark = pytest.mark.unit
@@ -144,17 +144,43 @@ def test_secret_and_contact_redaction():
     r = Redactor()
     r.register('sentinel-private-secret', '1 Private Street')
     text = r.clean('sentinel-private-secret a@example.com +1 (202) 555-0199 '
-                   '1 Private Street token=private-token cookie=private-cookie')
+                   '1 Private Street token=private-token cookie=private-cookie '
+                   '2026-11-26 16:58:10,073 2026-11-26T12:58:10.073772+00:00')
     for forbidden in ('sentinel-private-secret', 'a@example.com', '555-0199',
                       '1 Private Street', 'private-token', 'private-cookie'):
         assert forbidden not in text
+    assert '2026-11-26 16:58:10,073' in text
+    assert '2026-11-26T12:58:10.073772+00:00' in text
 
 
-def test_log_formatter_redacts():
+def test_log_formatter_redacts(tmp_path):
     redactor.register('private-log-sentinel')
     record = logging.LogRecord('test', logging.ERROR, '', 0, 'Value=%s',
                                ('private-log-sentinel',), None)
     assert 'private-log-sentinel' not in SafeFormatter('%(message)s').format(record)
+
+    path = tmp_path / 'execution.log'
+    name = 'automation.masking-check'
+    configure_logging('DEBUG', path, mode='w', logger_name=name)
+    logger = logging.getLogger(name)
+    try:
+        logger.info('INPUT phone=%s', 'private-log-sentinel')
+        logger.info('email=%s token=%s cookie=%s', 'tester@example.com', 'sample-token', 'sample-cookie')
+        logger.debug('LOCATOR CSS=input[name="phone"]')
+        text = path.read_text(encoding='utf-8')
+        assert 'phone=[REDACTED]' in text
+        assert 'email=[EMAIL] token=[REDACTED] cookie=[REDACTED]' in text
+        assert 'LOCATOR CSS=input[name="phone"]' in text
+        assert text[0].isdigit() and not text.startswith('[PHONE]')
+        assert all(value not in text for value in (
+            'private-log-sentinel', 'tester@example.com', 'sample-token', 'sample-cookie'))
+        configure_logging('INFO', path, mode='w', logger_name=name)
+        logger.info('RUN START')
+        assert 'INPUT' not in path.read_text(encoding='utf-8')
+    finally:
+        for handler in logger.handlers:
+            handler.close()
+        logger.handlers.clear()
 
 
 def test_element_error_never_exports_playwright_fill_value():
@@ -191,6 +217,17 @@ def test_sanitized_screenshot_on_local_page(page, monkeypatch):
     assert page.locator('input').evaluate('(e)=>getComputedStyle(e).visibility') == 'hidden'
     assert page.locator('h1').evaluate('(e)=>getComputedStyle(e).color') == 'rgba(0, 0, 0, 0)'
     original_attach(attachments[0][0], 'privacy-screenshot-example', allure.attachment_type.PNG)
+
+    page.set_content('<h1>Diagnostic</h1><p>screenshot-private-sentinel</p>'
+                     '<input value="screenshot-private-sentinel">')
+    page._readable_fixture_screenshot = True
+    attach_failure(page)
+    assert attachments[1][1] == 'failure-sanitized'
+    assert page.locator('h1').inner_text() == 'Diagnostic'
+    assert page.locator('h1').evaluate('(e)=>getComputedStyle(e).color') != 'rgba(0, 0, 0, 0)'
+    assert 'screenshot-private-sentinel' not in page.locator('p').inner_text()
+    assert page.locator('input').evaluate('(e)=>getComputedStyle(e).visibility') == 'hidden'
+    original_attach(attachments[1][0], 'readable-private-fixture', allure.attachment_type.PNG)
 
 
 def test_auth_dataset_limit_and_classes():

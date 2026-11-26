@@ -21,7 +21,12 @@ class Redactor:
             for value in sorted(self._values, key=len, reverse=True):
                 result = result.replace(value, "[REDACTED]")
         result = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[EMAIL]", result)
-        result = re.sub(r"(?<!\w)\+?\d[\d ()-]{8,}\d(?!\w)", "[PHONE]", result)
+        result = re.sub(
+            r"(?P<timestamp>\b\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}:\d{2}"
+            r"(?:[.,]\d+)?(?:Z|[+-]\d{2}:\d{2})?)?\b)"
+            r"|(?P<phone>(?<!\w)\+?\d[\d ()-]{8,}\d(?!\w))",
+            lambda match: match['timestamp'] or '[PHONE]', result,
+        )
         result = re.sub(
             r"(?i)((?:password|token|cookie|authorization)\s*[:=]\s*)[^\s,;]+",
             r"\1[REDACTED]", result,
@@ -41,11 +46,11 @@ class SafeFormatter(logging.Formatter):
         return redactor.clean(super().format(record))
 
 
-def configure_logging(level: str, path) -> None:
+def configure_logging(level: str, path, *, mode='a', logger_name='automation') -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    handler = logging.FileHandler(path, encoding="utf-8")
+    handler = logging.FileHandler(path, mode=mode, encoding="utf-8")
     handler.setFormatter(SafeFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
-    logger = logging.getLogger("automation")
+    logger = logging.getLogger(logger_name)
     for existing in logger.handlers:
         existing.close()
     logger.handlers.clear()

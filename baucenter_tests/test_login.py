@@ -3,10 +3,7 @@ from playwright.sync_api import expect
 
 
 def login_form(shop):
-    shop.page.get_by_text('Войти', exact=True).filter(visible=True).first.click()
-    phone = shop.page.locator('input[name="phone"]:visible')
-    expect(phone).to_be_visible(timeout=15_000)
-    return phone, shop.page.get_by_role('button', name='Получить код', exact=True)
+    return shop.login_form()
 
 
 @allure.id('TC-A-01')
@@ -26,7 +23,7 @@ def test_login_dialog(shop):
 def test_empty_phone(shop):
     with allure.step('Оставить телефон пустым и проверить сообщение'):
         phone, send = login_form(shop)
-        send.click()
+        shop.request_code()
         expect(shop.page.get_by_text('Пожалуйста, введите номер телефона', exact=True)).to_be_visible()
         expect(phone).to_be_visible()
         expect(send).to_be_visible()
@@ -37,8 +34,8 @@ def test_empty_phone(shop):
 def test_incomplete_phone(shop):
     with allure.step('Ввести 9 цифр после +7 и проверить ошибку, не отправляя SMS'):
         phone, send = login_form(shop)
-        phone.press_sequentially('900123456')
-        send.click()
+        shop.enter_phone('900123456')
+        shop.request_code()
         expect(shop.page.get_by_text('Пожалуйста, введите корректный номер телефона', exact=True)).to_be_visible()
         expect(phone).to_be_visible()
         expect(send).to_be_visible()
